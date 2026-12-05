@@ -17,7 +17,7 @@ jobs:
       - uses: cribelo/cribelo@v2
 ```
 
-The plan is posted as a single comment and updated on each push. Each line range in it links to the diff of the pull request. The job never fails on the content of the change unless you ask for a gate:
+The plan is posted as a single comment and updated on each push. Each line range in it links to the diff of the pull request. A change that touches two hundred files gets the same short comment as any other: the facts, the moves and the skipped files are named eight at most, and the rest is counted, with the command that prints the whole list. The job never fails on the content of the change unless you ask for a gate:
 
 ```yaml
       - uses: cribelo/cribelo@v2
