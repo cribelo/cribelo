@@ -1,6 +1,7 @@
 package render
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -276,6 +277,71 @@ func TestDescribe(t *testing.T) {
 	assert.Contains(t, out, "1. `app/store.go`: the others use it\n2. `app/handler.go`\n")
 	assert.Contains(t, out, "Left out: 1 not analyzed")
 	assert.Equal(t, "Nothing changed.\n", report(&engine.Plan{}).Describe())
+}
+
+// longPlan is a plan whose every list is past what a comment names: twelve
+// facts, ten moves and a rename, and twenty skipped files of which ten are
+// code.
+func longPlan() Report {
+	p := samplePlan()
+	p.Facts = nil
+	for i := range 12 {
+		p.Facts = append(p.Facts, engine.Fact{Kind: engine.FactAPI, Path: fmt.Sprintf("fact%02d.go", i), Text: "one new exported function called nowhere yet"})
+	}
+	for i := range 10 {
+		p.Moves = append(p.Moves, engine.Move{Nature: engine.NatureMoved, From: "old.go", FromName: fmt.Sprintf("f%02d", i), To: "new.go", ToName: fmt.Sprintf("f%02d", i), Lines: 4, Same: 1})
+	}
+	p.Renames = []engine.Rename{{Pair: "old → new", Hunks: 3}}
+	p.Skipped = nil
+	for i := range 10 {
+		p.Skipped = append(p.Skipped, engine.Skipped{Path: fmt.Sprintf("logo%02d.png", i), Kind: engine.KindBinary.String(), Reason: "binary"})
+	}
+	for i := range 10 {
+		p.Skipped = append(p.Skipped, engine.Skipped{Path: fmt.Sprintf("low%02d.go", i), Kind: engine.KindCode.String(), Reason: "ranked lower", Score: 0.2})
+	}
+	return p
+}
+
+func TestLongListsNameAFewAndCountTheRest(t *testing.T) {
+	md := longPlan().Markdown()
+
+	assert.Contains(t, md, "- `fact07.go`: one new exported function")
+	assert.NotContains(t, md, "fact08.go", "a comment names eight facts")
+	assert.Contains(t, md, "<sub>+4 more, see `cribelo explain <file>`.</sub>")
+
+	assert.Contains(t, md, "<details><summary><b>Moves and renames</b> (11)</summary>")
+	assert.Contains(t, md, "- `old.go:f07()` moved to `new.go:f07()`, 4 lines\n")
+	assert.NotContains(t, md, "f08()", "a comment names eight moves")
+	assert.NotContains(t, md, "old → new", "the rename is past the eight")
+	assert.Contains(t, md, "<sub>+3 more, see `cribelo describe`.</sub>")
+
+	assert.Contains(t, md, "<details><summary><b>Skip</b> (20 files): 10 binary · 10 ranked lower</summary>")
+	assert.Contains(t, md, "- `low07.go`: ranked lower\n")
+	assert.NotContains(t, md, "low08.go", "a comment names eight skipped files")
+	assert.NotContains(t, md, "logo00.png", "the images are counted, not named: their reason says it all")
+	assert.Contains(t, md, "<sub>+12 more, see `cribelo skip`.</sub>")
+
+	SetColor(false)
+	text := longPlan().Text()
+	assert.Contains(t, text, "fact07.go")
+	assert.NotContains(t, text, "fact08.go")
+	assert.Contains(t, text, "+4 more, see cribelo explain <file>")
+
+	// The commands the comment points at hold the whole list.
+	describe := longPlan().Describe()
+	assert.Contains(t, describe, "f09()")
+	assert.Contains(t, describe, "- `old → new` in 3 hunks")
+	assert.Contains(t, longPlan().Skip(), "logo09.png")
+}
+
+func TestShortListsAreNamedWhole(t *testing.T) {
+	p := longPlan()
+	p.Facts, p.Moves, p.Renames, p.Skipped = p.Facts[:8], p.Moves[:7], nil, p.Skipped[:8]
+	md := p.Markdown()
+	assert.Contains(t, md, "- `fact07.go`: one new exported function")
+	assert.Contains(t, md, "- `logo07.png`: binary\n", "a short list names every file, images included")
+	assert.Contains(t, md, "<details><summary><b>Moves and renames</b> (7)</summary>")
+	assert.NotContains(t, md, "more, see")
 }
 
 func TestWhyTheseFilesIsFoldedOnlyOnALongList(t *testing.T) {

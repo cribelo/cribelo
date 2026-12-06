@@ -68,10 +68,11 @@ func (p Report) Text() string {
 		p.textReading(&b)
 		if len(p.Facts) > 0 {
 			fmt.Fprintf(&b, "\n%s%s\n", styleTitle.Render("Worth knowing"), styleDim.Render("  true by construction, not predicted"))
-			for _, f := range factsToShow(p.Facts) {
+			facts, rest := listed(p.Facts)
+			for _, f := range facts {
 				fmt.Fprintf(&b, "  %s  %s\n", stylePath.Render(f.Path), f.Text)
 			}
-			if rest := len(p.Facts) - len(factsToShow(p.Facts)); rest > 0 {
+			if rest > 0 {
 				fmt.Fprintf(&b, "  %s\n", styleDim.Render(fmt.Sprintf("+%d more, see cribelo explain <file>", rest)))
 			}
 		}
@@ -244,26 +245,35 @@ func (p Report) Markdown() string {
 		b.WriteString("\n")
 		if len(p.Facts) > 0 {
 			b.WriteString("**Worth knowing**\n\n")
-			for _, f := range p.Facts {
+			facts, rest := listed(p.Facts)
+			for _, f := range facts {
 				fmt.Fprintf(&b, "- `%s`: %s\n", f.Path, f.Markdown())
+			}
+			if rest > 0 {
+				fmt.Fprintf(&b, "\n<sub>+%d more, see `cribelo explain <file>`.</sub>\n", rest)
 			}
 			b.WriteString("\n")
 		}
-		if len(p.Moves) > 0 || len(p.Renames) > 0 {
-			b.WriteString("<details><summary><b>Moves and renames</b></summary>\n\n")
-			for _, m := range p.Moves {
-				fmt.Fprintf(&b, "- %s\n", moveLine(m, "`"))
+		if moves := p.moveLines(); len(moves) > 0 {
+			fmt.Fprintf(&b, "<details><summary><b>Moves and renames</b> (%d)</summary>\n\n", len(moves))
+			shown, rest := listed(moves)
+			for _, line := range shown {
+				fmt.Fprintf(&b, "- %s\n", line)
 			}
-			for _, r := range p.Renames {
-				fmt.Fprintf(&b, "- `%s` in %d %s\n", r.Pair, r.Hunks, engine.Plural(r.Hunks, "hunk"))
+			if rest > 0 {
+				fmt.Fprintf(&b, "\n<sub>+%d more, see `cribelo describe`.</sub>\n", rest)
 			}
 			b.WriteString("\n</details>\n\n")
 		}
 	}
 	if len(p.Skipped) > 0 {
 		fmt.Fprintf(&b, "<details><summary><b>Skip</b> (%d %s): %s</summary>\n\n", len(p.Skipped), engine.Plural(len(p.Skipped), "file"), skipSummary(p.Skipped, " · "))
-		for _, s := range p.Skipped {
+		shown, _ := listed(skipToName(p.Skipped))
+		for _, s := range shown {
 			fmt.Fprintf(&b, "- `%s`: %s\n", s.Path, s.Reason)
+		}
+		if rest := len(p.Skipped) - len(shown); rest > 0 {
+			fmt.Fprintf(&b, "\n<sub>+%d more, see `cribelo skip`.</sub>\n", rest)
 		}
 		b.WriteString("\n</details>\n\n")
 	}
@@ -288,15 +298,49 @@ func (p Report) nothingReason(markdown bool) string {
 	return "no code file changed"
 }
 
-// maxFactsShown bounds the facts of the terminal plan: the rest is in
-// explain. Facts are sorted by what matters most first.
-const maxFactsShown = 6
+// maxListed bounds every list a report writes out: the facts, the moves and
+// renames, the skipped files. Past it a list names that many items and
+// counts the rest, with the command that prints them all. A comment of two
+// hundred lines is read by nobody.
+const maxListed = 8
 
-func factsToShow(facts []engine.Fact) []engine.Fact {
-	if len(facts) > maxFactsShown {
-		return facts[:maxFactsShown]
+// listed cuts a list down to what a report names, and says how many items
+// it leaves out.
+func listed[T any](items []T) (shown []T, rest int) {
+	if len(items) <= maxListed {
+		return items, 0
 	}
-	return facts
+	return items[:maxListed], len(items) - maxListed
+}
+
+// skipToName are the skipped files a report still names when the list is
+// long: the code files Cribelo ranked and set aside, the only ones whose
+// place a reader may want to argue with. The others are categories, counted
+// by the summary above the list: naming a hundred images teaches nothing.
+func skipToName(skipped []engine.Skipped) []engine.Skipped {
+	if len(skipped) <= maxListed {
+		return skipped
+	}
+	var code []engine.Skipped
+	for _, s := range skipped {
+		if s.Kind == engine.KindCode.String() {
+			code = append(code, s)
+		}
+	}
+	return code
+}
+
+// moveLines words the moves and the renames of the change, one line each,
+// in Markdown.
+func (p Report) moveLines() []string {
+	lines := make([]string, 0, len(p.Moves)+len(p.Renames))
+	for _, m := range p.Moves {
+		lines = append(lines, moveLine(m, "`"))
+	}
+	for _, r := range p.Renames {
+		lines = append(lines, fmt.Sprintf("`%s` in %d %s", r.Pair, r.Hunks, engine.Plural(r.Hunks, "hunk")))
+	}
+	return lines
 }
 
 // moveLine words one move for a report; quote goes around each function

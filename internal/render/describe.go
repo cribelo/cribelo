@@ -53,13 +53,12 @@ func (p Report) Describe() string {
 			fmt.Fprintf(&b, "\n**%s**\n\n%s\n", section.title, strings.Join(lines, "\n"))
 		}
 	}
-	if len(p.Moves) > 0 || len(p.Renames) > 0 {
+	// The description is where the whole list lives: the comment names a few
+	// moves and points here.
+	if moves := p.moveLines(); len(moves) > 0 {
 		b.WriteString("\n**Moves and renames**\n\n")
-		for _, m := range p.Moves {
-			fmt.Fprintf(&b, "- %s\n", moveLine(m, "`"))
-		}
-		for _, r := range p.Renames {
-			fmt.Fprintf(&b, "- `%s` in %d %s\n", r.Pair, r.Hunks, engine.Plural(r.Hunks, "hunk"))
+		for _, line := range moves {
+			fmt.Fprintf(&b, "- %s\n", line)
 		}
 	}
 	if p.ReadCount > 0 {
