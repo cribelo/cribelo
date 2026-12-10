@@ -213,6 +213,9 @@ func Run(args []string, version string) int {
 					result.Calibrated = &cal.AfterTest
 					fmt.Print(render.Backtest(result))
 					fmt.Printf("\n%s.\n", cal.Explanation)
+					if cal.Warning != "" {
+						fmt.Printf("Warning: %s.\n", cal.Warning)
+					}
 					if !cal.Improved {
 						return nil
 					}
