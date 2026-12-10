@@ -10,7 +10,7 @@ import (
 func TestGlanceableKeepsWhatAReviewerNeedNotOpen(t *testing.T) {
 	plan := &core.Plan{Skipped: []core.Skipped{
 		{Path: "moved.go", Kind: "code", Reason: "moved code only", Mechanical: true},
-		{Path: "small.go", Kind: "code", Reason: "no measurable change"},
+		{Path: "small.go", Kind: "code", Reason: "small change"},
 		{Path: "ranked.go", Kind: "code", Reason: "ranked lower"},
 		{Path: "old_name.go", Kind: "renamed", Reason: "renamed, unchanged"},
 		{Path: "go.sum", Kind: "generated", Reason: "generated"},

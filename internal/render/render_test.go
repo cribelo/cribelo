@@ -26,7 +26,7 @@ func samplePlan() Report {
 				Clone:         &engine.CloneMatch{Path: "b.go", Function: "F ~ H", Line: 7, Similarity: 0.9}},
 			{Path: "c.go", Score: 0.1, Level: engine.LevelLow, Minutes: 1, Reasons: []string{"+2 lines"}},
 		},
-		Skipped: []engine.Skipped{{Path: "c.go", Kind: "code", Reason: "no measurable change", Score: 0.1}, {Path: "README.md", Kind: "not analyzed", Reason: "not analyzed (docs, config, other languages)"}},
+		Skipped: []engine.Skipped{{Path: "c.go", Kind: "code", Reason: "small change", Score: 0.1}, {Path: "README.md", Kind: "not analyzed", Reason: "not analyzed (docs, config, other languages)"}},
 	})
 }
 
@@ -84,7 +84,7 @@ func TestSkipAndSummary(t *testing.T) {
 	SetColor(false)
 	p := samplePlan()
 	text := p.Skip()
-	assert.Contains(t, text, "no measurable change (score 0.10)")
+	assert.Contains(t, text, "small change (score 0.10)")
 	assert.Contains(t, text, "README.md")
 	assert.Equal(t, "Nothing skipped.\n", report(&engine.Plan{}).Skip())
 
