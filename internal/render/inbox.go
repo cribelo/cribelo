@@ -43,7 +43,9 @@ type Inbox struct {
 const inboxTitle = 64
 
 // Text renders the inbox for a terminal.
-func (in Inbox) Text(now time.Time) string {
+func (in Inbox) Text(now time.Time) string { return painted(in.text(now)) }
+
+func (in Inbox) text(now time.Time) string {
 	var b strings.Builder
 	noun, sign := in.Noun, in.Sign
 	if noun == "" {

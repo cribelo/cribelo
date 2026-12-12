@@ -38,7 +38,7 @@ func Backtest(b *engine.Backtest) string {
 	} else {
 		s.WriteString(styleDim.Render("A file counts when "+fixWords+", within 90 days, changes or deletes lines that git blame attributes to this change in that file (SZZ). Hub signal from today's graph; clones not replayed.") + "\n")
 	}
-	return s.String()
+	return painted(s.String())
 }
 
 func positiveWording(b *engine.Backtest) string {

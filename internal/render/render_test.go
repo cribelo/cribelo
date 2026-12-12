@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	engine "github.com/ast-metrics/ast-metrics/cribelo"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -121,6 +122,25 @@ func TestBars(t *testing.T) {
 	assert.Equal(t, "🟧&#8288;🟧&#8288;🟧&#8288;⬜&#8288;⬜&nbsp;16", barCell(16, complexitySteps).markdown, "a bar and its value never break")
 	assert.Equal(t, "⬜&#8288;⬜&#8288;⬜&#8288;⬜&#8288;⬜", barCell(0, complexitySteps).markdown)
 	assert.Equal(t, "▮▮▮▮▮ 16", barCell(16, complexitySteps).plain)
+}
+
+// The colors a style writes are cut, on the way out, to what the output can
+// show: the shade itself on a terminal that has it, the closest one on a
+// terminal of sixteen colors, and nothing at all on a pipe or in a file.
+func TestColorsAreCutToWhatTheOutputShows(t *testing.T) {
+	t.Cleanup(func() { SetColor(false) })
+	orange := barCell(11, complexitySteps).text
+
+	profile = colorprofile.TrueColor
+	assert.Contains(t, painted(orange), "\x1b[38;5;208m")
+
+	profile = colorprofile.ANSI
+	assert.Contains(t, painted(orange), "\x1b[91m")
+	assert.NotContains(t, painted(orange), "38;5;208")
+
+	SetColor(false)
+	assert.Equal(t, "▮▮▮▯▯ 11", painted(orange))
+	assert.NotContains(t, samplePlan().Text(), "\x1b", "no escape code at all, not even bold")
 }
 
 // readingPlan is a file, its test, a file that is only glanced at, and a
