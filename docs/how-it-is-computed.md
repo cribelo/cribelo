@@ -20,7 +20,7 @@ Some files never get a score. They are listed under Skip with their label.
 | deleted | removed from the tree |
 | binary | git sees no text |
 | not analyzed | an extension outside `.go .php .py .rs .ts .tsx .java .cs` |
-| no measurable change | parsed, but every signal below is zero |
+| small change | parsed, ten added lines at most, no decision added and no clone |
 
 Globs in the `ignore` list of `.cribelo.yaml` are dropped before anything else.
 
@@ -60,7 +60,7 @@ A fact is something the diff does not show and a reader can check in a minute. N
 
 | Fact | Computation |
 |---|---|
-| introduces a cycle | the import graph of the repository after the change holds a path from a new dependency of the file back to the file; the shortest such path is shown, once however many of its files the change touches, and at most three cycles per change; in JavaScript and TypeScript a cycle through an `index` file, in Python a cycle through an `__init__.py`, is a barrel re-exporting its directory and is not reported; in Rust the edge from a file to a module it declares with `mod name;` is not a dependency, since every module reading `crate::` would otherwise close a cycle by construction; in C# a `using Namespace;` directive reaches only the files of the namespace whose class or interface the source names, not the whole namespace |
+| introduces a cycle | the import graph of the repository after the change holds a path from a new dependency of the file back to the file; the shortest such path is shown when it holds five files at most, once however many of its files the change touches, and at most three cycles per change; in JavaScript and TypeScript a cycle through an `index` file, in Python a cycle through an `__init__.py`, is a barrel re-exporting its directory and is not reported; in Rust the edge from a file to a module it declares with `mod name;` is not a dependency, since every module reading `crate::` would otherwise close a cycle by construction; in C# a `using Namespace;` directive reaches only the files of the namespace whose class or interface the source names, not the whole namespace |
 | depends on a module for the first time | a new dependency of the file points to a directory no file of the file's directory depended on before the change; a directory that did not exist before says nothing; one fact per directory however many of its files gained the dependency, and a directory three directories or more start to depend on at once is told the other way round, once |
 | first use of a library | the file imports a module that resolves to no file of the repository, that no file imported before the change, that is not part of the language's standard library, and whose first segment is not a directory, or a source file, next to or above the file (a path alias or an unbound relative import), nor a `#` subpath import, nor a file imported for its content such as `package.json` or a stylesheet; modules are counted by package, `@scope/name` or `name` in JavaScript and TypeScript, the first segment in Python; a package the repository defines itself (a `package.json` name, a `Cargo.toml` package, a nested `go.mod` module) is not a library |
 | went from N to M parameters | an exported function exists in both versions with a different number of parameters, or different types when the parser gives them; renaming a parameter is not a change |
