@@ -138,6 +138,12 @@ func TestColorsAreCutToWhatTheOutputShows(t *testing.T) {
 	assert.Contains(t, painted(orange), "\x1b[91m")
 	assert.NotContains(t, painted(orange), "38;5;208")
 
+	t.Setenv("TERM", "xterm-256color")
+	t.Setenv("COLORTERM", "")
+	SetColor(true)
+	assert.Equal(t, colorprofile.ANSI256, profile)
+	assert.Contains(t, painted(orange), "\x1b[38;5;208m")
+
 	SetColor(false)
 	assert.Equal(t, "▮▮▮▯▯ 11", painted(orange))
 	assert.NotContains(t, samplePlan().Text(), "\x1b", "no escape code at all, not even bold")

@@ -29,11 +29,13 @@ type Report struct {
 // what the output can show, and painted cuts the rest.
 var profile = colorprofile.NoTTY
 
-// SetColor disables colors when false (NO_COLOR, pipes, --no-color).
+// SetColor disables colors when false (NO_COLOR, pipes, --no-color). The
+// caller has already decided whether the output takes colors at all; what is
+// read here is how many of them the terminal shows.
 func SetColor(enabled bool) {
 	profile = colorprofile.NoTTY
 	if enabled {
-		profile = colorprofile.Detect(os.Stdout, os.Environ())
+		profile = colorprofile.Env(os.Environ())
 	}
 }
 
