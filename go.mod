@@ -3,7 +3,7 @@ module github.com/cribelo/cribelo
 go 1.26.0
 
 require (
-	github.com/ast-metrics/ast-metrics v0.44.1-0.20261210200036-312b18ec3693
+	github.com/ast-metrics/ast-metrics v0.44.1-0.20261212150046-c0f463fe8ff7
 	github.com/charmbracelet/lipgloss v0.10.0
 	github.com/mattn/go-isatty v0.0.20
 	github.com/muesli/termenv v0.16.0
@@ -36,6 +36,7 @@ require (
 	github.com/tree-sitter/tree-sitter-java v0.23.5 // indirect
 	github.com/tree-sitter/tree-sitter-php v0.25.2 // indirect
 	github.com/tree-sitter/tree-sitter-python v0.25.0 // indirect
+	github.com/tree-sitter/tree-sitter-ruby v0.23.1 // indirect
 	github.com/tree-sitter/tree-sitter-rust v0.24.2 // indirect
 	github.com/tree-sitter/tree-sitter-typescript v0.23.2 // indirect
 	github.com/xrash/smetrics v0.0.0-20240312152122-5f08fbb34913 // indirect
