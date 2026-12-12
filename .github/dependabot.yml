@@ -1,0 +1,19 @@
+# Keeps the pinned actions and the Go dependencies from drifting a major behind
+# without anyone noticing. Monthly, because a weekly cadence on a repository
+# this size is noise.
+version: 2
+updates:
+  # "/" covers .github/workflows and the root action.yml; comment/action.yml is
+  # a separate composite action, so it needs its own directory entry.
+  - package-ecosystem: github-actions
+    directories: ["/", "/comment"]
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message: { prefix: chore }
+
+  - package-ecosystem: gomod
+    directory: "/"
+    schedule: { interval: monthly }
+    commit-message: { prefix: chore }
