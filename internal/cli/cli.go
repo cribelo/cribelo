@@ -249,6 +249,15 @@ func Run(args []string, version string) int {
 			}
 		}
 	}
+	// CRIBELO_MEMPROFILE=path writes what the run allocated, for the same use.
+	if path := os.Getenv("CRIBELO_MEMPROFILE"); path != "" {
+		defer func() {
+			if f, err := os.Create(path); err == nil {
+				pprof.Lookup("allocs").WriteTo(f, 0)
+				f.Close()
+			}
+		}()
+	}
 	if err := app.Run(args); err != nil {
 		if errors.Is(err, errGateFailed) {
 			return exitGate
