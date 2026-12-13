@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -12,7 +13,7 @@ import (
 
 	core "github.com/ast-metrics/ast-metrics/cribelo"
 	"github.com/cribelo/cribelo/internal/render"
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 )
 
 // The inbox answers the question a plan cannot: of the pull requests that
@@ -48,7 +49,7 @@ type inboxCache struct {
 	Entries map[string]render.InboxItem `json:"entries"`
 }
 
-func runInbox(c *cli.Context) error {
+func runInbox(_ context.Context, c *cli.Command) error {
 	format := c.String("format")
 	if format != "" && format != "text" && format != "json" {
 		return fmt.Errorf("unknown format %q for inbox (text or json)", format)
@@ -78,8 +79,8 @@ func runInbox(c *cli.Context) error {
 	inbox := render.Inbox{All: c.Bool("all"), Noun: site.noun(), Sign: site.sign()}
 	if len(pulls) > 0 {
 		progress := func(string) {}
-		if format != "json" && c.App.ErrWriter != nil {
-			progress = func(line string) { fmt.Fprintln(c.App.ErrWriter, line) }
+		if format != "json" && c.Root().ErrWriter != nil {
+			progress = func(line string) { fmt.Fprintln(c.Root().ErrWriter, line) }
 		}
 		inbox.Items, err = measurePulls(repo.Root, site, pulls, !c.Bool("no-clones"), progress)
 		if err != nil {

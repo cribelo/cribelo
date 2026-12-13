@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -9,7 +10,7 @@ import (
 
 	core "github.com/ast-metrics/ast-metrics/cribelo"
 	"github.com/cribelo/cribelo/internal/render"
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 )
 
 // A reviewer goes from the inbox to a pull request without leaving what is
@@ -33,25 +34,14 @@ func gh(root string, args ...string) ([]byte, error) {
 	return out, nil
 }
 
-func runPull(c *cli.Context) error {
-	// The flags are read after the number too: `cribelo pr 212 --viewed`
-	// is how one types it.
+func runPull(_ context.Context, c *cli.Command) error {
+	// The flags are read after the number too, which is how one types it:
+	// `cribelo pr 212 --viewed`.
 	viewed, dryRun := c.Bool("viewed"), c.Bool("dry-run")
-	var positional []string
-	for _, arg := range c.Args().Slice() {
-		switch arg {
-		case "--viewed":
-			viewed = true
-		case "--dry-run":
-			dryRun = true
-		default:
-			positional = append(positional, arg)
-		}
-	}
-	if len(positional) != 1 {
+	if c.NArg() != 1 {
 		return errors.New("usage: cribelo pr <number> [--viewed] [--dry-run]")
 	}
-	number, err := strconv.Atoi(strings.TrimLeft(positional[0], "#!"))
+	number, err := strconv.Atoi(strings.TrimLeft(c.Args().First(), "#!"))
 	if err != nil {
 		return errors.New("usage: cribelo pr <number> [--viewed] [--dry-run]")
 	}

@@ -2,11 +2,12 @@ package render
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 	"unicode/utf8"
 
+	"charm.land/lipgloss/v2"
 	engine "github.com/ast-metrics/ast-metrics/cribelo"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // A plan shows the reading list in three blocks, each answering one
@@ -38,7 +39,7 @@ func cells(value int, steps []int) int {
 }
 
 var (
-	cellColors  = []lipgloss.Color{"2", "3", "208", "1", "1"}
+	cellColors  = []color.Color{lipgloss.Color("2"), lipgloss.Color("3"), lipgloss.Color("208"), lipgloss.Color("1"), lipgloss.Color("1")}
 	cellEmojis  = []string{"🟩", "🟨", "🟧", "🟥", "🟥"}
 	styleGood   = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
 	styleBad    = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))

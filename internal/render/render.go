@@ -6,12 +6,13 @@ package render
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	engine "github.com/ast-metrics/ast-metrics/cribelo"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"github.com/charmbracelet/colorprofile"
 )
 
 // Report is a plan with what the renderer knows and the engine does not: the
@@ -23,11 +24,34 @@ type Report struct {
 	Version string
 }
 
-// SetColor disables colors when false (NO_COLOR, pipes, --no-color).
+// A style writes the color it was given, whatever reads it. What a reader
+// sees is decided once, where the text leaves this package: profile holds
+// what the output can show, and painted cuts the rest.
+var profile = colorprofile.NoTTY
+
+// SetColor disables colors when false (NO_COLOR, pipes, --no-color). The
+// caller has already decided whether the output takes colors at all; what is
+// read here is how many of them the terminal shows.
 func SetColor(enabled bool) {
-	if !enabled {
-		lipgloss.SetColorProfile(termenv.Ascii)
+	profile = colorprofile.NoTTY
+	if enabled {
+		profile = colorprofile.Env(os.Environ())
 	}
+}
+
+// painted brings the escape codes of a rendered text down to what the output
+// can show: a terminal of 256 colors reads a shade of orange it has, one of
+// sixteen the closest it has, and a pipe, a file or an agent none at all.
+func painted(s string) string {
+	if profile == colorprofile.TrueColor {
+		return s
+	}
+	var b strings.Builder
+	w := colorprofile.Writer{Forward: &b, Profile: profile}
+	if _, err := w.WriteString(s); err != nil {
+		return s
+	}
+	return b.String()
 }
 
 var (
@@ -50,7 +74,9 @@ func levelStyle(level engine.Level) lipgloss.Style {
 }
 
 // Text renders the plan for a terminal.
-func (p Report) Text() string {
+func (p Report) Text() string { return painted(p.text()) }
+
+func (p Report) text() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s\n", styleTitle.Render("cribelo"), styleDim.Render(fmt.Sprintf("· %d %s changed vs %s (merge-base %s)", p.Changed, engine.Plural(p.Changed, "file"), p.Base, shortSha(p.BaseSha))))
 	if p.Changed == 0 {
@@ -155,7 +181,7 @@ func (p Report) Skip() string {
 		}
 		fmt.Fprintf(&b, "  %s%s  %s\n", stylePath.Render(s.Path), strings.Repeat(" ", width-len(s.Path)), styleDim.Render(reason))
 	}
-	return b.String()
+	return painted(b.String())
 }
 
 // Explain details every signal behind one file's position.
@@ -218,7 +244,7 @@ func (p Report) Explain(path string) (string, error) {
 			fmt.Fprintf(&b, "\n%s\n  %s is %d%% similar to %s:%d\n", styleTitle.Render("Possible duplicate"), f.Clone.Function, int(f.Clone.Similarity*100+0.5), f.Clone.Path, f.Clone.Line)
 		}
 		fmt.Fprintf(&b, "\n%s\n", styleDim.Render("Reading time assumes twenty lines read closely a minute, sixty glanced at. Weights: "+p.weightsLine()))
-		return b.String(), nil
+		return painted(b.String()), nil
 	}
 	for _, s := range p.Skipped {
 		if s.Path == path {

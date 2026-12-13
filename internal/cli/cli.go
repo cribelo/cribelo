@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -15,7 +16,7 @@ import (
 	core "github.com/ast-metrics/ast-metrics/cribelo"
 	"github.com/cribelo/cribelo/internal/render"
 	"github.com/mattn/go-isatty"
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 )
 
 // exitGate is returned when the quality gate fails; exitError for anything
@@ -37,7 +38,7 @@ func Run(args []string, version string) int {
 	if version == "" {
 		version = "dev"
 	}
-	app := &cli.App{
+	cribelo := &cli.Command{
 		Name:      "cribelo",
 		Usage:     "the reading map of a change: what to read, in which order, and what the diff does not show",
 		UsageText: "cribelo [options]            plan for the working tree against the base branch\n   cribelo inbox|pr|skip|explain|describe|mcp|backtest|calibrate",
@@ -57,13 +58,13 @@ func Run(args []string, version string) int {
 			&cli.StringFlag{Name: "pull-request", Usage: "address of the pull or merge request, to link the Markdown plan to its diff (default: read from GitHub Actions or GitLab CI; none for no link)"},
 			&cli.BoolFlag{Name: "no-color", Usage: "plain output"},
 		},
-		Before: func(c *cli.Context) error {
+		Before: func(ctx context.Context, c *cli.Command) (context.Context, error) {
 			_, noColor := os.LookupEnv("NO_COLOR")
 			tty := isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
 			render.SetColor(!c.Bool("no-color") && !noColor && tty)
-			return nil
+			return ctx, nil
 		},
-		Action: func(c *cli.Context) error {
+		Action: func(_ context.Context, c *cli.Command) error {
 			report, err := runPlan(c)
 			if err != nil {
 				return err
@@ -81,7 +82,7 @@ func Run(args []string, version string) int {
 			{
 				Name:  "skip",
 				Usage: "list the skipped files, one line each, with the reason",
-				Action: func(c *cli.Context) error {
+				Action: func(_ context.Context, c *cli.Command) error {
 					plan, err := runPlan(c)
 					if err != nil {
 						return err
@@ -93,7 +94,7 @@ func Run(args []string, version string) int {
 			{
 				Name:  "describe",
 				Usage: "write the structural summary of the change, in Markdown, for the pull request description",
-				Action: func(c *cli.Context) error {
+				Action: func(_ context.Context, c *cli.Command) error {
 					plan, err := runPlan(c)
 					if err != nil {
 						return err
@@ -127,7 +128,7 @@ func Run(args []string, version string) int {
 			{
 				Name:  "mcp",
 				Usage: "serve the plan and explain to a coding agent, over the Model Context Protocol on stdio",
-				Action: func(c *cli.Context) error {
+				Action: func(_ context.Context, c *cli.Command) error {
 					// Colors would be escape codes in the text an agent reads.
 					render.SetColor(false)
 					return serveMCP(os.Stdin, os.Stdout, mcpServer{
@@ -142,7 +143,7 @@ func Run(args []string, version string) int {
 				Name:      "explain",
 				Usage:     "show every signal behind one file's position",
 				ArgsUsage: "<file>",
-				Action: func(c *cli.Context) error {
+				Action: func(_ context.Context, c *cli.Command) error {
 					if c.NArg() != 1 {
 						return errors.New("usage: cribelo explain <file>")
 					}
@@ -173,7 +174,7 @@ func Run(args []string, version string) int {
 					&cli.IntFlag{Name: "workers", Usage: "landings replayed at once (default: half the CPUs, at most 8); lower it on a large repository to bound memory"},
 					&cli.StringFlag{Name: "format", Value: "text", Usage: "text or json"},
 				},
-				Action: func(c *cli.Context) error {
+				Action: func(_ context.Context, c *cli.Command) error {
 					result, err := runBacktest(c)
 					if err != nil {
 						return err
@@ -200,7 +201,7 @@ func Run(args []string, version string) int {
 					&cli.StringFlag{Name: "label", Value: "induced", Usage: "what counts as a file that needed a reader: induced (a later fix repaired lines this change wrote, SZZ) or fixed (a later fix touched the file)"},
 					&cli.BoolFlag{Name: "dry-run", Usage: "show the outcome without writing the weights"},
 				},
-				Action: func(c *cli.Context) error {
+				Action: func(_ context.Context, c *cli.Command) error {
 					result, err := runBacktest(c)
 					if err != nil {
 						return err
@@ -258,7 +259,7 @@ func Run(args []string, version string) int {
 			}
 		}()
 	}
-	if err := app.Run(args); err != nil {
+	if err := cribelo.Run(context.Background(), args); err != nil {
 		if errors.Is(err, errGateFailed) {
 			return exitGate
 		}
@@ -270,13 +271,13 @@ func Run(args []string, version string) int {
 
 // runPlan builds the plan of the working tree and wraps it for the renderers,
 // with the links to the pull request when one is known.
-func runPlan(c *cli.Context) (render.Report, error) {
+func runPlan(c *cli.Command) (render.Report, error) {
 	return runPlanWith(c, core.Options{})
 }
 
 // planOptions reads the options of a plan from the global flags, laid over
 // the ones a command sets itself.
-func planOptions(c *cli.Context, extra core.Options) core.Options {
+func planOptions(c *cli.Command, extra core.Options) core.Options {
 	return core.Options{
 		Base:        c.String("base"),
 		Top:         c.Int("top"),
@@ -292,7 +293,7 @@ func planOptions(c *cli.Context, extra core.Options) core.Options {
 
 // runPlanWith builds the plan with the global flags laid over the options
 // a command sets itself.
-func runPlanWith(c *cli.Context, extra core.Options) (render.Report, error) {
+func runPlanWith(c *cli.Command, extra core.Options) (render.Report, error) {
 	return buildReport(c.String("dir"), planOptions(c, extra), c.String("pull-request"))
 }
 
@@ -343,7 +344,7 @@ func pullRequestAddress(given string, env func(string) string) string {
 	return ""
 }
 
-func runBacktest(c *cli.Context) (*core.Backtest, error) {
+func runBacktest(c *cli.Command) (*core.Backtest, error) {
 	repo, err := core.OpenRepo(c.String("dir"))
 	if err != nil {
 		return nil, err
