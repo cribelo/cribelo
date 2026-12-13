@@ -15,8 +15,9 @@
 
 cribelo:
   stage: test
-  # The Linux binary is built with cgo against glibc 2.34: no Alpine.
-  image: debian:bookworm-slim
+  # cgo links the Linux binary to glibc, floor measured at 2.34: no Alpine.
+  # release.yml runs every tag's asset in this image, so the floor cannot drift.
+  image: debian:trixie-slim
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:

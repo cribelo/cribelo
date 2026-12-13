@@ -16,7 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # Pinned like setup-go below: an asset in a release must not depend on
+          # a label that moves. Paired with the arm runner on the same version.
+          - os: ubuntu-24.04
             asset: cribelo_Linux_x86_64
           - os: ubuntu-24.04-arm
             asset: cribelo_Linux_arm64
@@ -56,6 +58,14 @@ jobs:
           mkdir -p out
           go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "out/$ASSET" .
           "./out/$ASSET" --version
+
+      # The binary is static except for libc, so --version is enough to fail the
+      # job on a symbol the image we promise in ci/gitlab-ci.yml does not have.
+      - name: Oldest supported base image
+        if: startsWith(matrix.os, 'ubuntu')
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: docker run --rm -v "$PWD/out:/out" debian:trixie-slim "/out/$ASSET" --version
 
       - name: Publish
         shell: bash
