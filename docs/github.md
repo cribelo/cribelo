@@ -46,18 +46,6 @@ A function is told once, on the first lines the change touches in it, and what t
 
 Outside GitHub Actions, `cribelo --format github-review` prints the body of the review for the [reviews endpoint](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request), and [`scripts/post-review.sh`](../scripts/post-review.sh) posts it with `gh`.
 
-## The plan as a file
-
-The comment is written to be read in a minute, so each of its lists names eight files at most. The whole of it goes elsewhere: the job summary prints the plan in full, and the run keeps it as the `cribelo-plan` artifact, the markdown as it was posted and the measures it was drawn from in json. The summary links that artifact, which the run page keeps for seven days.
-
-```yaml
-      - uses: cribelo/cribelo@v2
-        with:
-          artifact-retention-days: 30   # or artifact: false, for a run that keeps nothing
-```
-
-The json is the output of `cribelo --format json`: a file per path, what was read of it and why, the facts, the totals and the gate. A step of the same job reads it where it was written, from the `data` output, and a job elsewhere gets it from the `artifact-url` output.
-
 ## Pull requests from forks
 
 GitHub runs a pull request from a fork, or from Dependabot, with a read-only token, so the job cannot comment. Without any setup, the plan still lands in the job summary, and the places to read closely are written as notices of the job, which GitHub shows on the lines of the diff. Notices are plain text, ten at most.
