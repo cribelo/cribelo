@@ -46,6 +46,23 @@ A function is told once, on the first lines the change touches in it, and what t
 
 Outside GitHub Actions, `cribelo --format github-review` prints the body of the review for the [reviews endpoint](https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request), and [`scripts/post-review.sh`](../scripts/post-review.sh) posts it with `gh`.
 
+## The plan in the Artifacts tab
+
+A pull request can hold documents of its own, in an Artifacts tab next to Conversation and Files. With `artifact: true` the plan goes there as well:
+
+```yaml
+      - uses: cribelo/cribelo@v2
+        with:
+          artifact: true
+          comment: false   # the plan in the tab, the conversation left alone
+```
+
+The document is called `cribelo-plan` and is tied to the commit it was built from. Each push writes a new version of that same document, so the tab holds the plan of the head commit and the plans that came before it, in place of a comment the conversation scrolls past.
+
+[Pull request artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) are a public preview of GitHub.com, which each account opens under Feature preview; this is why `artifact` is off by default. A job whose call is refused writes a notice and carries on, with the plan in its summary as always. On a pull request from a fork the comment workflow publishes the document, as it posts the comment, so that case needs `comment` left on.
+
+Outside GitHub Actions, [`scripts/publish-artifact.sh`](../scripts/publish-artifact.sh) publishes a plan with `gh`, and `gh pr-artifact publish` does the same with [GitHub's own extension](https://github.com/github/gh-pr-artifact).
+
 ## Pull requests from forks
 
 GitHub runs a pull request from a fork, or from Dependabot, with a read-only token, so the job cannot comment. Without any setup, the plan still lands in the job summary, and the places to read closely are written as notices of the job, which GitHub shows on the lines of the diff. Notices are plain text, ten at most.
@@ -67,4 +84,4 @@ jobs:
       - uses: cribelo/cribelo/comment@v2
 ```
 
-This workflow checks out nothing and runs no code from the fork. It reads the plan as text, and posts it only if the pull request still points at the commit the plan was built from.
+This workflow checks out nothing and runs no code from the fork. It reads the plan as text, and posts it only if the pull request still points at the commit the plan was built from. When the run asked for the Artifacts tab, it publishes that same text there too.
