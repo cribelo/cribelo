@@ -48,6 +48,14 @@ runs:
         gh api "repos/$REPO/actions/artifacts/$id/zip" > "$dir/plan.zip"
         unzip -q -o "$dir/plan.zip" -d "$dir/files"
 
+        # Every run keeps its plan as an artifact; only a run that could not
+        # comment writes the pull request number next to it, so a plan without
+        # one was already posted by the job that built it.
+        if [ ! -e "$dir/files/pr" ] && [ ! -L "$dir/files/pr" ]; then
+          echo "the plan of run $RUN_ID holds no pull request number: the run commented it itself"
+          exit 0
+        fi
+
         for f in pr plan.md; do
           if [ ! -f "$dir/files/$f" ] || [ -L "$dir/files/$f" ]; then
             echo "::error::cribelo: the artifact has no regular file $f"

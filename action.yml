@@ -33,6 +33,12 @@ inputs:
   inline-max:
     description: Places marked on the diff at most, the first ones in reading order.
     default: "10"
+  artifact:
+    description: Keep the plan of the run as the cribelo-plan artifact, the markdown as it was posted and the measures behind it in json, linked from the job summary. Set to false to keep the run without one; a pull request whose token cannot comment still gets it, for the comment workflow to read.
+    default: "true"
+  artifact-retention-days:
+    description: Days the artifact is kept. Default is 7.
+    default: "7"
   token:
     description: Token used to post the comment. Needs pull-requests write.
     default: ${{ github.token }}
@@ -41,6 +47,9 @@ outputs:
   plan:
     description: Path of the plan in markdown.
     value: ${{ steps.plan.outputs.path }}
+  data:
+    description: Path of the measures the plan was drawn from, in json, empty when the version that ran wrote none.
+    value: ${{ steps.plan.outputs.data }}
   highest:
     description: Highest level in the change, high, medium, low or none.
     value: ${{ steps.plan.outputs.highest }}
@@ -50,6 +59,9 @@ outputs:
   gate:
     description: passed, failed, or none when no gate is set.
     value: ${{ steps.plan.outputs.gate }}
+  artifact-url:
+    description: Address of the cribelo-plan artifact of this run, empty when none was written.
+    value: ${{ steps.artifact.outputs.artifact-url }}
 
 runs:
   using: composite
@@ -107,6 +119,7 @@ runs:
         cribelo "${args[@]}" > "$out"; status=$?
         echo "path=$out" >> "$GITHUB_OUTPUT"
         cribelo "${args[@]}" --format json > "$RUNNER_TEMP/cribelo/plan.json" 2>/dev/null
+        [ ! -s "$RUNNER_TEMP/cribelo/plan.json" ] || echo "data=$RUNNER_TEMP/cribelo/plan.json" >> "$GITHUB_OUTPUT"
         if [ "$INLINE" = true ]; then
           # A version pinned before the flag or the format existed: 2.2.0
           # writes the review without a limit, older ones write none.
@@ -189,27 +202,44 @@ runs:
           cat "$NOTICES"
         fi
 
-    - name: Prepare the plan for the comment workflow
-      if: steps.comment.outputs.posted == 'false'
+    # The plan as a file, next to the measures it was drawn from, for whoever
+    # wants the whole of it: the comment and the summary both cut their lists.
+    # The pull request number goes in only when this job could not comment,
+    # and is what tells the comment workflow it has something to post.
+    - name: Collect the plan
+      if: inputs.artifact == 'true' || steps.comment.outputs.posted == 'false'
       shell: bash
       env:
-        PR: ${{ github.event.pull_request.number }}
+        PR: ${{ steps.comment.outputs.posted == 'false' && github.event.pull_request.number || '' }}
         PLAN: ${{ steps.plan.outputs.path }}
         REVIEW: ${{ steps.plan.outputs.review }}
       run: |
         set -euo pipefail
-        mkdir -p "$RUNNER_TEMP/cribelo/handoff"
-        cp "$PLAN" "$RUNNER_TEMP/cribelo/handoff/plan.md"
-        [ -z "$REVIEW" ] || cp "$REVIEW" "$RUNNER_TEMP/cribelo/handoff/review.json"
-        echo "$PR" > "$RUNNER_TEMP/cribelo/handoff/pr"
+        dir="$RUNNER_TEMP/cribelo/artifact"
+        mkdir -p "$dir"
+        cp "$PLAN" "$dir/plan.md"
+        [ ! -s "$RUNNER_TEMP/cribelo/plan.json" ] || cp "$RUNNER_TEMP/cribelo/plan.json" "$dir/plan.json"
+        [ -z "$REVIEW" ] || cp "$REVIEW" "$dir/review.json"
+        [ -z "$PR" ] || echo "$PR" > "$dir/pr"
 
     - name: Upload the plan
-      if: steps.comment.outputs.posted == 'false'
+      id: artifact
+      if: inputs.artifact == 'true' || steps.comment.outputs.posted == 'false'
       uses: actions/upload-artifact@v7
       with:
         name: cribelo-plan
-        path: ${{ runner.temp }}/cribelo/handoff
-        retention-days: 7
+        path: ${{ runner.temp }}/cribelo/artifact
+        retention-days: ${{ inputs.artifact-retention-days }}
+
+    - name: Link the plan in the job summary
+      if: steps.artifact.outputs.artifact-url != ''
+      shell: bash
+      env:
+        URL: ${{ steps.artifact.outputs.artifact-url }}
+        DAYS: ${{ inputs.artifact-retention-days }}
+      run: |
+        set -euo pipefail
+        printf '\n[Download this plan](%s), with the measures it was drawn from, for %s days.\n' "$URL" "$DAYS" >> "$GITHUB_STEP_SUMMARY"
 
     - name: Gate
       if: steps.plan.outputs.status == '1'
