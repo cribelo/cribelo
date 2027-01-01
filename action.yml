@@ -33,8 +33,11 @@ inputs:
   inline-max:
     description: Places marked on the diff at most, the first ones in reading order.
     default: "10"
+  artifact:
+    description: Also publish the plan in the Artifacts tab of the pull request, as a document of its own, replaced at each push. Pull request artifacts are a public preview of GitHub.com, which is why this is off by default. Needs pull-requests write.
+    default: "false"
   token:
-    description: Token used to post the comment. Needs pull-requests write.
+    description: Token used to post the comment and publish the artifact. Needs pull-requests write.
     default: ${{ github.token }}
 
 outputs:
@@ -173,6 +176,34 @@ runs:
           echo "posted=false" >> "$GITHUB_OUTPUT"
         fi
 
+    # The plan as a document of the pull request, in its Artifacts tab, rather
+    # than one more comment in the conversation. The tab is a public preview of
+    # GitHub.com, so a refusal is a notice and never a failed job. A fork's
+    # token cannot publish either: the comment workflow does it, from the same
+    # artifact it reads the plan in.
+    - name: Publish the plan in the Artifacts tab
+      id: artifact
+      if: inputs.artifact == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        ACTOR: ${{ github.actor }}
+        PLAN: ${{ steps.plan.outputs.path }}
+      run: |
+        set -uo pipefail
+        if [ "$HEAD_REPO" != "$REPO" ] || [ "$ACTOR" = "dependabot[bot]" ]; then
+          echo "published=false" >> "$GITHUB_OUTPUT"
+        elif bash "$GITHUB_ACTION_PATH/scripts/publish-artifact.sh" "$REPO" "$PR" "$PLAN" "$HEAD_SHA"; then
+          echo "published=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::cribelo: could not publish the plan in the Artifacts tab of the pull request (pull request artifacts are a public preview of GitHub.com, and the token needs pull-requests: write); the plan is in the job summary"
+          echo "published=false" >> "$GITHUB_OUTPUT"
+        fi
+
     # Without the right to comment, and without a comment workflow to do it
     # later, the places to read are written as notices of this job: GitHub
     # shows them on the lines of the diff, and writing them takes no right.
@@ -196,12 +227,16 @@ runs:
         PR: ${{ github.event.pull_request.number }}
         PLAN: ${{ steps.plan.outputs.path }}
         REVIEW: ${{ steps.plan.outputs.review }}
+        ARTIFACT: ${{ steps.artifact.outputs.published }}
       run: |
         set -euo pipefail
         mkdir -p "$RUNNER_TEMP/cribelo/handoff"
         cp "$PLAN" "$RUNNER_TEMP/cribelo/handoff/plan.md"
         [ -z "$REVIEW" ] || cp "$REVIEW" "$RUNNER_TEMP/cribelo/handoff/review.json"
         echo "$PR" > "$RUNNER_TEMP/cribelo/handoff/pr"
+        # An empty file asks the comment workflow for the Artifacts tab as well,
+        # the plan being the one it already carries. Only its presence is read.
+        if [ "$ARTIFACT" = false ]; then : > "$RUNNER_TEMP/cribelo/handoff/artifact"; fi
 
     - name: Upload the plan
       if: steps.comment.outputs.posted == 'false'
